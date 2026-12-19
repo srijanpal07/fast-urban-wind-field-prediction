@@ -1,0 +1,32 @@
+# Build products
+build/
+*.so
+*.o
+*.egg-info/
+standalone/groupnorm_bench
+__pycache__/
+*.pyc
+
+# Model inputs extracted from the (unpublished) research data: regenerate with
+# bench/prepare_inputs.py. Too large and not ours to publish.
+data/
+
+# Results of runs on the stand-in model (bench/standin_model.py)
+results/*_standin.*
+
+# Course-provided templates (not part of the project code)
+conference-latex-template.zip
+Final_Project_Presentation_Template.ppt
+Final_Project_Report_Template.pdf
+
+# Profiler traces and scratch
+*.nsys-rep
+*.ncu-rep
+*.qdrep
+*.sqlite
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Personal presentation prep and the converted course template
+presentation/private/

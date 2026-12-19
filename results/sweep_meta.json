@@ -1,0 +1,13 @@
+{
+ "info": {
+  "gpu": "NVIDIA RTX 5000 Ada Generation",
+  "sm_count": 100,
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "cpu_threads": 24
+ },
+ "cpu_threads": 24,
+ "shape": "[1,32,H,H]",
+ "groups": 8,
+ "dtype": "float32"
+}

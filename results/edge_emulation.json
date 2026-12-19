@@ -1,0 +1,250 @@
+{
+ "target": "Jetson Orin NX 16 GB (emulated)",
+ "runs": {
+  "smonly-gpu": {
+   "gpu": {
+    "name": "NVIDIA RTX 5000 Ada Generation",
+    "sm_count": 8,
+    "copy_bandwidth_gbs": 435.8519392785901,
+    "mps_percentage": "8"
+   },
+   "unet_call": {
+    "pytorch": {
+     "ms": 20.13223001267761,
+     "gpu_ms_per_call": 20.31295079999998,
+     "groupnorm_share": 0.10445320430747114,
+     "groupnorm_ms_per_call": 2.121752800000007,
+     "copy_cast_share": 0.10915132034878937,
+     "kernels_per_call": 546.0
+    },
+    "pytorch+graph": {
+     "ms": 20.009298052173108,
+     "gpu_ms_per_call": 20.519254799999985,
+     "groupnorm_share": 0.10307090684404416,
+     "groupnorm_ms_per_call": 2.114938200000004,
+     "copy_cast_share": 0.1084448057051289,
+     "kernels_per_call": 550.4
+    },
+    "fastgn": {
+     "ms": 18.269523978233337,
+     "gpu_ms_per_call": 18.259588400000073,
+     "groupnorm_share": 0.04816369245212618,
+     "groupnorm_ms_per_call": 0.8794492000000143,
+     "copy_cast_share": 0.07613388481418365,
+     "kernels_per_call": 494.2
+    },
+    "fastgn+graph": {
+     "ms": 18.136414990294725,
+     "gpu_ms_per_call": 18.52960100000003,
+     "groupnorm_share": 0.047761265879388816,
+     "groupnorm_ms_per_call": 0.8849971999999905,
+     "copy_cast_share": 0.07514905474758925,
+     "kernels_per_call": 498.6
+    }
+   },
+   "forecast": {
+    "pytorch": {
+     "median_s": 8.038204708020203,
+     "all_s": [
+      8.0547911709873,
+      8.037371251033619,
+      8.038204708020203
+     ]
+    },
+    "pytorch+graph": {
+     "median_s": 7.99986301001627,
+     "all_s": [
+      8.031330219935626,
+      7.993121010018513,
+      7.99986301001627
+     ]
+    },
+    "fastgn": {
+     "median_s": 7.279685272020288,
+     "all_s": [
+      7.293982952949591,
+      7.279685272020288,
+      7.279344675946049
+     ]
+    },
+    "fastgn+graph": {
+     "median_s": 7.248858610983007,
+     "all_s": [
+      7.280490636010654,
+      7.246339368983172,
+      7.248858610983007
+     ]
+    }
+   }
+  },
+  "mem810-gpu": {
+   "gpu": {
+    "name": "NVIDIA RTX 5000 Ada Generation",
+    "sm_count": 8,
+    "copy_bandwidth_gbs": 41.199257097583846,
+    "mps_percentage": "8"
+   },
+   "unet_call": {
+    "pytorch": {
+     "ms": 59.40052802907303,
+     "gpu_ms_per_call": 60.123562600000106,
+     "groupnorm_share": 0.09403663980484078,
+     "groupnorm_ms_per_call": 5.653817800000007,
+     "copy_cast_share": 0.1263717263487638,
+     "kernels_per_call": 546.0
+    },
+    "pytorch+graph": {
+     "ms": 60.34214049577713,
+     "gpu_ms_per_call": 61.638001999999815,
+     "groupnorm_share": 0.0925062236767507,
+     "groupnorm_ms_per_call": 5.70189879999999,
+     "copy_cast_share": 0.12568875934687093,
+     "kernels_per_call": 549.6
+    },
+    "fastgn": {
+     "ms": 54.7504075220786,
+     "gpu_ms_per_call": 54.86982420000005,
+     "groupnorm_share": 0.04622676738956953,
+     "groupnorm_ms_per_call": 2.5364545999999755,
+     "copy_cast_share": 0.0965455726756288,
+     "kernels_per_call": 492.6
+    },
+    "fastgn+graph": {
+     "ms": 55.8214969933033,
+     "gpu_ms_per_call": 56.42142699999998,
+     "groupnorm_share": 0.04622962123946318,
+     "groupnorm_ms_per_call": 2.60834120000002,
+     "copy_cast_share": 0.09784333884359299,
+     "kernels_per_call": 496.2
+    }
+   },
+   "forecast": {
+    "pytorch": {
+     "median_s": 23.748993725981563,
+     "all_s": [
+      23.848996003973298,
+      23.748993725981563,
+      23.745794417103752
+     ]
+    },
+    "pytorch+graph": {
+     "median_s": 24.143992849974893,
+     "all_s": [
+      24.26134510303382,
+      24.143992849974893,
+      24.143167171045206
+     ]
+    },
+    "fastgn": {
+     "median_s": 21.893040905939415,
+     "all_s": [
+      21.957629158976488,
+      21.893040905939415,
+      21.89215138403233
+     ]
+    },
+    "fastgn+graph": {
+     "median_s": 22.320959252072498,
+     "all_s": [
+      22.427994730998762,
+      22.320959252072498,
+      22.317664274014533
+     ]
+    }
+   }
+  },
+  "edge-cpu": {
+   "cpu": {
+    "threads": 8,
+    "affinity": [
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23
+    ],
+    "unet_forward_ms": 424.7594269691035,
+    "forecast_s": 168.478408984025
+   }
+  },
+  "mem5001-gpu": {
+   "gpu": {
+    "name": "NVIDIA RTX 5000 Ada Generation",
+    "sm_count": 8,
+    "copy_bandwidth_gbs": 189.23850683227016,
+    "mps_percentage": "8"
+   },
+   "unet_call": {
+    "pytorch": {
+     "ms": 57.74578847922385,
+     "gpu_ms_per_call": 58.49793200000036,
+     "groupnorm_share": 0.09591376666101574,
+     "groupnorm_ms_per_call": 5.610757000000001,
+     "copy_cast_share": 0.10655826944446588,
+     "kernels_per_call": 546.0
+    },
+    "pytorch+graph": {
+     "ms": 57.50804103445262,
+     "gpu_ms_per_call": 58.85369920000001,
+     "groupnorm_share": 0.09499894273425705,
+     "groupnorm_ms_per_call": 5.59103919999999,
+     "copy_cast_share": 0.10577751075330809,
+     "kernels_per_call": 549.6
+    },
+    "fastgn": {
+     "ms": 52.692518511321396,
+     "gpu_ms_per_call": 52.82455700000003,
+     "groupnorm_share": 0.047512027408010964,
+     "groupnorm_ms_per_call": 2.509801800000039,
+     "copy_cast_share": 0.07322861978757406,
+     "kernels_per_call": 492.6
+    },
+    "fastgn+graph": {
+     "ms": 52.45342099806294,
+     "gpu_ms_per_call": 53.146770199999935,
+     "groupnorm_share": 0.04730549364597119,
+     "groupnorm_ms_per_call": 2.514134199999988,
+     "copy_cast_share": 0.07262357026542257,
+     "kernels_per_call": 496.4
+    }
+   },
+   "forecast": {
+    "pytorch": {
+     "median_s": 23.073072000057437,
+     "all_s": [
+      23.15188921696972,
+      23.073072000057437,
+      23.058538209996186
+     ]
+    },
+    "pytorch+graph": {
+     "median_s": 22.991541645955294,
+     "all_s": [
+      23.103456227923743,
+      22.991541645955294,
+      22.99117749906145
+     ]
+    },
+    "fastgn": {
+     "median_s": 21.02316617895849,
+     "all_s": [
+      21.08290213800501,
+      21.022516896016896,
+      21.02316617895849
+     ]
+    },
+    "fastgn+graph": {
+     "median_s": 20.975993753992952,
+     "all_s": [
+      21.076203388976865,
+      20.97503827291075,
+      20.975993753992952
+     ]
+    }
+   }
+  }
+ }
+}

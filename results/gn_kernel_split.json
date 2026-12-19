@@ -1,0 +1,211 @@
+{
+ "info": {
+  "gpu": "NVIDIA RTX 5000 Ada Generation",
+  "sm_count": 100,
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "cpu_threads": 24
+ },
+ "reps": 50,
+ "shapes": [
+  {
+   "shape": "1x64x300x300",
+   "groups": 8,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 600,
+   "pytorch_us": {
+    "statistics": 212.32134000000008,
+    "normalize": 18.046239999999923,
+    "cast": 16.267639999999986
+   },
+   "fastgn_us": {
+    "statistics": 7.474639999999993,
+    "normalize": 15.147620000000007,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x32x300x300",
+   "groups": 8,
+   "calls_per_forward": 3,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 600,
+   "pytorch_us": {
+    "statistics": 106.44302000000003,
+    "normalize": 10.47046000000009,
+    "cast": 9.045180000000018
+   },
+   "fastgn_us": {
+    "statistics": 4.887740000000014,
+    "normalize": 9.284539999999987,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x128x150x150",
+   "groups": 8,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 600,
+   "pytorch_us": {
+    "statistics": 106.29604,
+    "normalize": 10.96139999999995,
+    "cast": 9.04014000000001
+   },
+   "fastgn_us": {
+    "statistics": 4.890959999999981,
+    "normalize": 9.294800000000004,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x16x300x300",
+   "groups": 4,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 4,
+   "fastgn_blocks": 348,
+   "pytorch_us": {
+    "statistics": 106.15812000000001,
+    "normalize": 6.729080000000026,
+    "cast": 5.534780000000044
+   },
+   "fastgn_us": {
+    "statistics": 3.667780000000001,
+    "normalize": 6.1850599999999805,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x64x150x150",
+   "groups": 8,
+   "calls_per_forward": 4,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 344,
+   "pytorch_us": {
+    "statistics": 54.284179999999985,
+    "normalize": 6.9589399999999735,
+    "cast": 5.55402
+   },
+   "fastgn_us": {
+    "statistics": 3.6863400000000017,
+    "normalize": 6.053159999999999,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x256x75x75",
+   "groups": 8,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 344,
+   "pytorch_us": {
+    "statistics": 54.21596000000002,
+    "normalize": 7.032300000000005,
+    "cast": 5.57442000000002
+   },
+   "fastgn_us": {
+    "statistics": 3.6704399999999997,
+    "normalize": 6.058300000000002,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x512x38x38",
+   "groups": 8,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 176,
+   "pytorch_us": {
+    "statistics": 28.96408,
+    "normalize": 5.029700000000044,
+    "cast": 3.8663399999999717
+   },
+   "fastgn_us": {
+    "statistics": 3.007359999999998,
+    "normalize": 4.364159999999983,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x8x300x300",
+   "groups": 8,
+   "calls_per_forward": 1,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 168,
+   "pytorch_us": {
+    "statistics": 28.298940000000034,
+    "normalize": 4.815340000000025,
+    "cast": 3.8233399999999933
+   },
+   "fastgn_us": {
+    "statistics": 2.98629999999999,
+    "normalize": 4.197800000000001,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x128x75x75",
+   "groups": 8,
+   "calls_per_forward": 4,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 168,
+   "pytorch_us": {
+    "statistics": 28.244019999999946,
+    "normalize": 5.0643800000000505,
+    "cast": 3.875879999999987
+   },
+   "fastgn_us": {
+    "statistics": 2.963260000000005,
+    "normalize": 4.206780000000001,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x256x38x38",
+   "groups": 8,
+   "calls_per_forward": 5,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 88,
+   "pytorch_us": {
+    "statistics": 15.612399999999997,
+    "normalize": 3.9270999999999985,
+    "cast": 2.286840000000004
+   },
+   "fastgn_us": {
+    "statistics": 2.7803000000000044,
+    "normalize": 3.4182799999999904,
+    "cast": 0.0
+   }
+  },
+  {
+   "shape": "1x512x19x19",
+   "groups": 8,
+   "calls_per_forward": 4,
+   "pytorch_blocks": 8,
+   "fastgn_blocks": 40,
+   "pytorch_us": {
+    "statistics": 8.99012000000001,
+    "normalize": 3.317820000000019,
+    "cast": 1.9936399999999919
+   },
+   "fastgn_us": {
+    "statistics": 2.7495599999999967,
+    "normalize": 3.176320000000002,
+    "cast": 0.0
+   }
+  }
+ ],
+ "per_forward_us": {
+  "pytorch": {
+   "statistics": 1299.7188199999998,
+   "normalize": 165.0255000000004,
+   "cast": 128.37056
+  },
+  "fastgn": {
+   "statistics": 91.85884000000004,
+   "normalize": 143.93779999999992,
+   "cast": 0.0
+  }
+ }
+}

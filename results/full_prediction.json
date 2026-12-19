@@ -1,0 +1,49 @@
+{
+ "n_samples": 20,
+ "n_steps": 20,
+ "rho": 0.0,
+ "inputs": {
+  "model": "outputs/phase5/realscale/fm_rs_F6geo.pth",
+  "db": "outputs/phase5/lookup_db/db_demo_city_450_n6.npz",
+  "mask": "data/phase5_cache/demo_city_450/obstacle_mask_z2000.npy",
+  "condition": "data/phase5_cache/demo_city_450/cfd_test_a000.000_s2.0_z2000.npz"
+ },
+ "runs": {
+  "cuda:pytorch": {
+   "prediction": [
+    1.7778088860213757,
+    1.7763490199577063
+   ],
+   "model": [
+    1.7545524039305747,
+    1.756628504022956
+   ],
+   "planning": [],
+   "planning_total_s": 0.07011182187125087
+  },
+  "cuda:fastgn+graph": {
+   "prediction": [
+    1.1973196709295735,
+    1.1997933009406552
+   ],
+   "model": [
+    1.1797553660580888,
+    1.1817894980777055
+   ],
+   "planning": [],
+   "planning_total_s": 0.0691418859641999
+  },
+  "cpu:pytorch": {
+   "prediction": [
+    39.5812440989539,
+    44.376789496978745
+   ],
+   "model": [
+    39.564277731929906,
+    44.35741874505766
+   ],
+   "planning": [],
+   "planning_total_s": 0.07030007103458047
+  }
+ }
+}

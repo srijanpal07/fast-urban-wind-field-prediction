@@ -1,0 +1,53 @@
+{
+ "info": {
+  "gpu": "NVIDIA RTX 5000 Ada Generation",
+  "sm_count": 100,
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "cpu_threads": 24
+ },
+ "max_threads_per_sm": 1536,
+ "default_blocks_per_sm": 6,
+ "rows": [
+  {
+   "blocks_per_sm": 1,
+   "groupnorm_us_per_forward": 283.8433289527893,
+   "blocks_on_largest": 104
+  },
+  {
+   "blocks_per_sm": 2,
+   "groupnorm_us_per_forward": 248.27482080459595,
+   "blocks_on_largest": 200
+  },
+  {
+   "blocks_per_sm": 3,
+   "groupnorm_us_per_forward": 250.01343727111816,
+   "blocks_on_largest": 304
+  },
+  {
+   "blocks_per_sm": 4,
+   "groupnorm_us_per_forward": 242.58822393417358,
+   "blocks_on_largest": 400
+  },
+  {
+   "blocks_per_sm": 6,
+   "groupnorm_us_per_forward": 243.28857851028442,
+   "blocks_on_largest": 600
+  },
+  {
+   "blocks_per_sm": 8,
+   "groupnorm_us_per_forward": 255.37619018554688,
+   "blocks_on_largest": 800
+  },
+  {
+   "blocks_per_sm": 12,
+   "groupnorm_us_per_forward": 259.3608946800232,
+   "blocks_on_largest": 1200
+  },
+  {
+   "blocks_per_sm": 16,
+   "groupnorm_us_per_forward": 258.93100690841675,
+   "blocks_on_largest": 1400
+  }
+ ]
+}

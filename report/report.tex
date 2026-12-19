@@ -1,0 +1,399 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{iftex}
+\ifXeTeX\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\fi % Times, as with pdfLaTeX
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{url}
+\usepackage[colorlinks=true,urlcolor=blue,linkcolor=black,citecolor=black,pdfborder={0 0 0}]{hyperref}
+\graphicspath{{figures/}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+        frame=single,framerule=0.3pt,xleftmargin=2pt,xrightmargin=2pt,
+        aboveskip=4pt,belowskip=4pt}
+
+\begin{document}
+
+\title{Faster Urban Wind Forecasts for Drone Navigation:\\
+Rebuilding GroupNorm as a Parallel Reduction Tree for Batch-Size-1 GPU Inference}
+
+\author{\IEEEauthorblockN{Srijan Kumar Pal}
+\IEEEauthorblockA{EE 5351 Applied Parallel Programming, Final Project Report\\
+University of Minnesota, Fall 2026\\
+\href{https://drive.google.com/file/d/1I7Ox3-KhjnbTvIZ1TFAHEHMNCs2oKSE0/view?usp=sharing}{Recorded presentation (video)} $|$ \href{https://github.com/srijanpal07/fast-urban-wind-field-prediction}{Code (GitHub)}}}
+
+\maketitle
+
+\begin{abstract}
+A drone flying through a city can plan a safer, lower-energy route if it knows
+the wind between the buildings. A flow-matching model predicts the full wind
+field from a few samples measured along the flight path. Every route update needs a full forecast of 20 ensemble members $\times$ 20 ODE steps, which is 400 U-Net calls at batch size 1. A forecast takes 1.76\,s on an RTX~5000~Ada GPU. Profiling shows
+that GroupNorm is the largest single cost (34\% of GPU time), because at batch~1
+PyTorch computes its statistics with only 8 thread blocks on a 100-SM GPU. This work replaces it with a two-kernel design that splits every group across many blocks
+and combines partial (count, mean, $M_2$) results with a three-level reduction
+tree. The statistics become 14$\times$ faster and GroupNorm as a whole
+6.8$\times$ faster. The host cannot issue kernel launches fast enough, so the gain reaches the forecast only after the U-Net call is captured in a CUDA Graph. The forecast then drops from 1.76\,s to 1.17\,s (1.51$\times$). Two further fusions bring it to 0.99\,s (1.79$\times$). Forecast accuracy does not change (max $|\Delta\mathrm{RMSE}| = 1.1\times10^{-5}$\,m/s). On an emulated Jetson Orin NX the gain is only
+1.08--1.10$\times$ because the small GPU is compute-bound.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Application}
+The application comes from the author's research on wind-aware drone navigation
+(Fig.~\ref{fig:app}). A planner chooses a route from A to B through the
+streets. While flying, the drone samples the wind along its path, and a
+learned model predicts the wind field over the whole $300\times300$ area from
+those samples. The planner uses the prediction to choose a safer,
+lower-energy route and replans at every waypoint as more samples arrive. Every
+update is therefore a full forecast, and the time to compute it limits how
+quickly the route can adapt. One update of the route demo takes 1.78\,s on the
+GPU and 40--44\,s on the CPU. The model takes 99\% of that time.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{app.png}
+\caption{Application. (1) Planned route through the city; (2) wind sampled along
+the flown path (green) over the CFD ground truth; (3) the model's predicted wind
+field after sampling. Colour is wind speed, 0--3\,m/s.}
+\label{fig:app}
+\end{figure*}
+
+\subsection{Model and Workload}
+The model is a flow-matching generative model~\cite{lipman2023} with a
+14.4M-parameter U-Net~\cite{unet}. One forecast draws an ensemble of 20 members
+(their spread gives the forecast uncertainty), and each member integrates 20
+ODE steps from noise to a wind field. Each step is one U-Net call. A forecast
+is therefore \textbf{400 U-Net calls at batch size 1}. The planner requests one forecast at a time. Each step depends on the previous one, and the members run one after another. The model is trained and frozen.
+
+\subsection{Objective and Experimental Platform}
+Make inference faster with no retraining and no
+change in forecast accuracy. All measurements are on an NVIDIA RTX~5000~Ada
+(sm\_89, 100 SMs, 1536 threads/SM, 64\,MB L2, 576\,GB/s, 32\,GB), an Intel
+i7-13700K (8 performance + 8 efficiency cores), PyTorch 2.11 and CUDA 12.8.
+
+\subsection{Profiling and Bottleneck Identification}
+Before optimization, one U-Net call was profiled with the PyTorch profiler
+(CUPTI), which records the GPU time of every kernel. Fig.~\ref{fig:prof} shows
+the result. The largest cost is not convolution or attention but GroupNorm~\cite{groupnorm}. Its 26 calls per forward take 1.48\,ms, or 34\% of GPU time. That is more than all convolutions together. Forecasts were timed with a wall
+clock around \texttt{torch.cuda.synchronize()}, and kernel sweeps with CUDA
+events. (nvprof and nvvp do not support compute capability 8.0 and above.)
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\columnwidth]{prof.png}
+\caption{GPU time per U-Net forward pass with stock PyTorch, by kernel category
+(PyTorch profiler, batch 1, fp16 autocast, $300\times300$).}
+\label{fig:prof}
+\end{figure}
+
+\subsection{GroupNorm at Batch Size One in PyTorch}
+GroupNorm splits the $C$ channels into $G$ groups and normalizes each group by
+its own mean $\mu$ and variance $\sigma^2$:
+\begin{equation}
+y = \frac{x-\mu}{\sqrt{\sigma^2+\epsilon}}\,\gamma_c + \beta_c ,
+\end{equation}
+where $\gamma_c,\beta_c$ are learned per channel and $\epsilon=10^{-5}$. On the
+model's largest tensor ($64\times300\times300$, $G=8$) each group holds
+720{,}000 values. The two statistics are \emph{reductions}. In a sequential implementation, every addition waits for the previous one. The final
+normalization is independent per element and easy to parallelize.
+
+PyTorch computes the statistics with one thread block per (sample, group)
+pair, i.e.\ $N\cdot G$ blocks. That is a good choice for training batches
+($N=32$ gives 256 blocks and needs no merging across blocks), but at $N=1$ it
+launches \textbf{8 blocks, so 8 of the 100 SMs work and 92 are idle}. On the largest tensor, this 8-block reduction is
+212 of the 247\,\textmu s of GroupNorm (86\%). Under autocast, PyTorch also
+runs GroupNorm in fp32, so it first launches a separate cast of the fp16 input.
+
+\subsection{Evolution of the Project Scope}
+The original goal was a single faster GroupNorm kernel. Measuring it inside the
+model changed the plan twice. First, the kernel alone sped up a U-Net call by
+only 5\%, because the host could not issue launches fast enough, so capturing
+the call in a CUDA Graph became part of the project. Second, once the graph had
+removed the host bottleneck, every further GPU saving reached the forecast, so the fusion of GroupNorm with the operations that follow it was added. Finally, since the real target is a drone, an emulated Jetson Orin NX was added to test whether the gains carry over to a small onboard GPU.
+
+\section{Design Overview}
+
+\textbf{Core idea.} At batch 1 the parallelism must come from \emph{inside} each
+group. Every group is split into contiguous chunks, each chunk gets its own block, and the blocks' partial statistics with a reduction tree~\cite{kirk}
+(Fig.~\ref{fig:design}). Parallelism is exploited at three levels:
+\begin{enumerate}
+\item \emph{Across groups} ($N\cdot G=8$ at batch 1, all PyTorch uses).
+\item \emph{Within a group}: many chunks, one block each. A launch planner
+chooses the number of blocks per group so that the whole grid fits on the GPU
+in exactly one wave. An sm\_89 SM holds 1536 threads, or 6 blocks of 256, so the grid has $100\times6=600$ blocks (75 per group on the largest tensor). The target is
+read from the device (max threads per SM $\div$ 256), with at least 4096
+elements per block.
+\item \emph{Within a block}: 256 threads. Each thread loads four neighbouring values at once (16\,B in fp32, 8\,B in fp16). A warp's loads therefore form one contiguous, coalesced stretch.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{design.png}
+\caption{Design: each group is split into chunks; kernel 1 reduces each chunk
+to a partial (count, mean, $M_2$); kernel 2 merges a group's partials and
+normalizes.}
+\label{fig:design}
+\end{figure}
+
+\textbf{Two-kernel structure.} Blocks cannot wait for one another inside a kernel. They are scheduled in any order and communicate only through global memory. The
+kernel boundary is therefore the global barrier between computing partials and
+using them. Kernel~1 writes $N\cdot G\cdot B$ partials (600 on the largest tensor, 4.8\,KB). Kernel~2 runs with the same grid. It merges a group's partials (the last tree level) and normalizes.
+
+\textbf{Reduction operator.} A tree needs an associative operator. Summing
+$x$ and $x^2$ separately and using $E[x^2]-E[x]^2$ loses precision through
+cancellation when the mean is large relative to the spread. Instead each
+partial is a triple $(n,\bar{x},M_2)$ with $M_2=\sum (x-\bar{x})^2$, so
+$\sigma^2=M_2/n$. Threads update it one value at a time with Welford's
+method~\cite{welford}, and two partials $a,b$ are merged with Chan's
+formula~\cite{chan}:
+\begin{equation}
+\begin{aligned}
+n &= n_a+n_b, \qquad \delta=\bar{x}_b-\bar{x}_a,\\
+\bar{x} &= \bar{x}_a+\delta\,n_b/n,\\
+M_2 &= M_{2,a}+M_{2,b}+\delta^2 n_a n_b/n .
+\end{aligned}
+\end{equation}
+The merge gives the same result (up to rounding) in any order, which is what
+allows threads, warps and blocks to combine results as a tree.
+
+\textbf{Memory traffic.} The design reads $x$ a second time in kernel 2. At the model's sizes
+(0.7--23\,MB per tensor) much of that read hits in the 64\,MB L2. Keeping all SMs busy is worth far more than the extra pass.
+
+\section{Implementation}
+
+The kernels are in \texttt{csrc/groupnorm\_kernels.cu}, exposed to PyTorch as a
+C++ extension. \texttt{fastgn.patch\_model(model)} replaces every
+\texttt{nn.GroupNorm} with the custom module in place, leaving the weights and
+\texttt{state\_dict} untouched.
+
+\textbf{Kernel 1: partial statistics} (Fig.~\ref{fig:tree}). Grid
+$(B, N\cdot G)$, 256 threads per block. Block $(b,s)$ reads chunk $b$ of
+segment $s$ (a group's contiguous $C_g\cdot H\cdot W$ values).
+\begin{enumerate}
+\item \emph{Threads:} each thread strides through the chunk with 4-wide vector
+loads (\texttt{float4}, or four halves as \texttt{uint2}) and keeps a running
+Welford triple in registers.
+\item \emph{Warps:} the 32 triples of a warp are merged in five
+\texttt{\_\_shfl\_down\_sync} steps, which exchange registers directly without
+shared memory.
+\item \emph{Block:} lane 0 of each of the 8 warps writes its triple to shared memory. After \texttt{\_\_syncthreads()}, the first warp merges the 8 values.
+\end{enumerate}
+Thread 0 writes the block's $(\bar{x}, M_2)$ to a workspace in global memory
+(the count is recomputed from the chunk size, so the last, shorter chunk is
+handled exactly).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{tree.png}
+\caption{Kernel 1: a three-level reduction tree (threads in registers, warps by
+shuffle, block via shared memory) using the merge operator on the right.}
+\label{fig:tree}
+\end{figure*}
+
+\textbf{Kernel 2: merge and normalize.} Kernel~2 uses the same grid, and each block does three steps. (1)~It merges the $B$ partials of its segment into $\mu$ and $r=1/\sqrt{\sigma^2+\epsilon}$. A slightly negative variance from rounding is clamped to zero, and block 0 also stores $\mu$ and $r$ for the backward pass. (2)~It folds $\gamma_c,\beta_c$ into a per-channel scale $a_c=r\gamma_c$ and shift $b_c=\beta_c-\mu a_c$, kept in shared memory. (3)~It streams its chunk again and computes $y=x\,a_c+b_c$ with 4-wide coalesced loads and stores. A channel
+boundary can fall inside a 4-element vector, so the vector path tracks the channel of each element. When the segment length is not a multiple of 4, a scalar path is used.
+
+\textbf{Data types.} The kernels are templated on input and output type. Fp16 input is read directly and accumulated in fp32. This removes PyTorch's separate cast kernel. CPU tensors and unsupported types fall back to PyTorch.
+
+\textbf{Backward pass.} Only the forward pass is new. Gradients (needed only when the
+forecast uses gradient guidance) are computed by PyTorch's own
+\texttt{native\_group\_norm\_backward}, fed the saved $\mu$ and $r$.
+
+\textbf{CUDA Graph capture.} The whole U-Net call (about 550 kernels) is recorded once
+into a CUDA Graph with static input and output buffers and replayed with a
+single launch per call. Section~\ref{sec:perf} explains why this was necessary.
+
+\textbf{CPU reference.} \texttt{csrc/groupnorm\_cpu.cpp} is a sequential two-pass
+implementation in double precision, used both for verification and as the
+single-thread CPU baseline.
+
+\textbf{Code availability and stand-in model.} The wind model is
+unpublished, so the released code does not include it or its weights. Instead
+it includes a stand-in U-Net with random weights and the same workload: the
+same 26 GroupNorm shapes, residual blocks with FiLM and GELU, axial and full
+attention at the same levels, and the same $20\times20$ sampler. Its forecast
+times are within 4\% of the real model's (PyTorch 1.68 vs.\ 1.73\,s; with the custom kernel and graph 1.12 vs.\ 1.16\,s, 1.50$\times$ vs.\ 1.49$\times$), so the timings can be reproduced. Its forecast values are meaningless, so the accuracy results require the real model.
+
+\section{Verification}
+
+The kernel was verified at three levels.
+
+\textbf{1) Standalone validation against the CPU reference.} A pure CUDA harness (no PyTorch)
+compares the GPU output and statistics with the double-precision CPU gold on 19
+shapes: every model shape, both the vector and scalar paths, batch 20, offset
+data with $|\mu| = 100\,\sigma$ (to expose cancellation), and up to 33M
+elements. All agree to within $10^{-5}$ relative.
+
+\textbf{2) Unit tests against PyTorch (9 tests).} Forward in fp32, fp16 under
+autocast and fp16 without autocast; saved statistics against
+\texttt{native\_group\_norm}; gradients of $x$, $\gamma$ and $\beta$; odd sizes;
+model patching; and the fallbacks. All pass.
+
+\textbf{3) End-to-end acceptance test on the real model.} The tree adds values in a
+different order from PyTorch, so results are not bit-identical. The question is whether the \emph{forecast} changes. The full $20\times20$ forecast was run on 6
+held-out cases (3 wind directions $\times$ 2 seeds), each with PyTorch, PyTorch
+again, the custom kernel, and the custom kernel inside a CUDA Graph, all from the same seed,
+and every forecast was scored against the CFD ground truth exactly as the research
+evaluation does. \emph{Pass criterion:} the change in forecast RMSE must be
+below $6\times10^{-4}$\,m/s, one tenth of the training noise floor
+(0.006\,m/s). \emph{Result:} all runs pass. The largest change is $8.5\times10^{-6}$\,m/s for the custom kernel with the graph. Over every configuration, including the fusions of Section~\ref{sec:fusion}, it is $1.1\times10^{-5}$\,m/s. The largest point-wise difference
+($3.9\times10^{-3}$\,m/s at one cell) comes from summation order. With guidance enabled, PyTorch differs from itself by the same amount between runs.
+
+\section{Performance}\label{sec:perf}
+
+\subsection{CPU versus GPU Across Data Sizes}
+Fig.~\ref{fig:cpugpu} times one GroupNorm call against data size, with the data
+already in device memory. Every GPU call has a fixed cost of about 11\,\textmu s
+(launch, synchronization and dispatch), so for small inputs the CPU wins. The custom kernel overtakes the best CPU implementation at about 1M elements. PyTorch's 8-block GPU kernel needs about 4M, because it behaves like a handful of CPU cores. The model's GroupNorm sizes (grey band) lie between these two
+crossovers. With PCIe copies included, a single GroupNorm never pays off on the GPU. The model avoids this by keeping all activations on the GPU for all 400
+calls. Beyond L2, the custom kernel reaches 323\,GB/s effective (8\,B/element), against 94\,GB/s for PyTorch. The custom kernel reads $x$ twice, so its real DRAM traffic is about 485\,GB/s, or 84\% of the 576\,GB/s peak.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_cpu_vs_gpu.png}
+\caption{Time per GroupNorm call vs.\ elements per tensor (log--log), data in
+place. Grey band: sizes inside the wind model.}
+\label{fig:cpugpu}
+\end{figure}
+
+\subsection{GroupNorm Performance Inside the Model}
+On the model's 11 distinct GroupNorm shapes the custom kernel is 1.7--8.3$\times$
+faster per call including launch cost (Fig.~\ref{fig:shapes}). The largest gains are on the largest tensors, where PyTorch had the fewest blocks per element. In GPU time per forward pass from the profiler, the statistics drop from 1.30 to 0.09\,ms (\textbf{14$\times$}). All of GroupNorm, including PyTorch's cast, drops from 1.59 to 0.24\,ms (\textbf{6.8$\times$}). Sweeping the planner's target from
+1 to 16 blocks per SM confirmed the one-wave choice. Targets of 2--6 are within 3\% of each other. A target of 8 is 5\% slower because it adds a partial second wave. A target of 1 is 17\% slower because too few loads are in flight.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_model_shapes.png}
+\caption{Time per call for each GroupNorm shape in the model ($C\times H\times
+W$, $\times$ number of calls per forward), fp16 input under autocast.}
+\label{fig:shapes}
+\end{figure}
+
+\subsection{Host Launch Overhead and CUDA Graphs}
+With the custom kernel, one U-Net call went only from 4.31 to 4.11\,ms
+(Fig.~\ref{fig:timeline}). The reason is on the host. Each call issues about 550 small kernel launches from Python, and issuing them takes the CPU about 4\,ms. Stock
+PyTorch's GPU work (4.0\,ms) was just above that, so the GPU was the
+bottleneck. The custom kernel cut the GPU work to 2.8\,ms. The GPU then waited for the CPU and was idle 32\% of the time. The host had become the bottleneck, as Amdahl's law predicts. Replaying
+the call from a CUDA Graph removes the per-kernel launch cost. Wall time then equals GPU time, 2.86\,ms per call.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{timeline.png}
+\caption{One U-Net call: time the CPU spends issuing launches (yellow) vs.\ time
+the GPU is busy (red). With the custom kernel alone the GPU idles between kernels.}
+\label{fig:timeline}
+\end{figure}
+
+\subsection{End-to-End Forecast Time}
+Table~\ref{tab:e2e} gives the full forecast (20 members $\times$ 20 steps,
+medians of 7 interleaved runs). The graph alone gives stock PyTorch only
+1.08$\times$, because its GPU was already busy. The custom kernel alone gives 1.05$\times$. Together they give \textbf{1.51$\times$} (1.76$\to$1.17\,s). This is 38$\times$ faster than PyTorch on the CPU (44.5\,s, best of 8/16/24 threads).
+Neither change pays off without the other.
+
+\begin{table}[t]
+\caption{Full forecast on the RTX 5000 Ada (guidance off)}
+\label{tab:e2e}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Configuration & Per call & GPU busy & Forecast \\
+\midrule
+PyTorch & 4.31 ms & 93\% & 1.761 s (1.00$\times$)\\
+PyTorch + CUDA Graph & 3.97 ms & 100\% & 1.631 s (1.08$\times$)\\
+Our GroupNorm & 4.11 ms & 68\% & 1.679 s (1.05$\times$)\\
+Our GroupNorm + Graph & 2.86 ms & 100\% & 1.169 s (1.51$\times$)\\
+\midrule
++ fused GN, FiLM, GELU & 2.57 ms & 100\% & 1.055 s (1.67$\times$)\\
++ fp16 weights, cast once & \textbf{2.40 ms} & 100\% & \textbf{0.985 s (1.79$\times$)}\\
+\midrule
+PyTorch on the CPU & 100.7 ms & -- & 44.5 s\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Kernel Fusion and FP16 Weights}\label{sec:fusion}
+Once the graph removed the CPU bottleneck, every further GPU saving reached the
+forecast. In each residual block GroupNorm is followed by a per-channel
+timestep scale (FiLM), GELU, and a cast to fp16 for the next convolution. PyTorch runs these as four passes over memory. Kernel 2 already holds each element in a register between load and store, so the scale and GELU are applied there and fp16 is stored once. This covers 19 of the 26 GroupNorms. The other 7 feed attention or a concatenation and are not fused. The
+fused kernel performs the same float operations in the same order, so its
+output is bitwise identical to the unfused sequence. Storing the convolution
+weights in fp16 once, instead of converting them on every call under autocast,
+saves another 0.27\,ms per call. Together these bring the forecast to
+\textbf{0.985\,s (1.79$\times$)} with the same accuracy (Section IV). With
+gradient guidance enabled, every call also runs a backward pass that cannot be graph-captured here. The gain is then only 1.09$\times$ (3.87$\to$3.55\,s).
+
+\subsection{Emulated Edge Deployment: Jetson Orin NX 16\,GB}
+The real target is an onboard computer. Without a Jetson, an Orin NX 16\,GB was emulated on the workstation. CUDA MPS limited the GPU to 8 SMs (Orin NX: 8). The GPU clock was locked at 915\,MHz (Orin NX: 918\,MHz). The memory clock was set to give 41 or 189\,GB/s, on either side of the Orin NX's 102\,GB/s. The CPU part ran on the 8 efficiency cores at 2.0\,GHz. L2 size, architecture (Ada vs.\ Ampere),
+shared CPU--GPU memory and the Arm cores are not matched, so the results are
+indicative only. A forecast takes 23--24\,s with PyTorch. The custom kernel makes it only \textbf{1.08--1.10$\times$} faster (Fig.~\ref{fig:edge}). With 8 SMs,
+PyTorch's 8 blocks already reach every SM, and GroupNorm is only about 10\% of GPU time. The GPU itself is the bottleneck at about 58\,ms per call, so the CUDA Graph adds nothing. On the drone's CPU alone a forecast would take 168\,s.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{edge.png}
+\caption{Full forecast on the emulated Jetson Orin NX GPU for the four
+configurations, at two memory bandwidths around the Orin NX's 102\,GB/s.}
+\label{fig:edge}
+\end{figure}
+
+\subsection{Discussion}
+\emph{Objectives.} The goal of a faster forecast with unchanged accuracy was met. The forecast is 1.51$\times$ faster with the reduction tree and CUDA Graph, and 1.79$\times$ faster with fusion.
+\emph{Strengths.} Restructuring the grid for batch 1 turned an 8-block
+kernel into one that uses 84\% of DRAM bandwidth. The Welford/Chan operator
+made a numerically safe tree possible. \emph{Limitations.} Host launch
+overhead hid the kernel gain until the graph was added. After the optimizations, most of the remaining time is in convolutions and attention (together 67\% of the 2.48\,ms of GPU time). cuDNN and cuBLAS already run these well. Even a GroupNorm that took zero time would make the forward only 10\%
+faster. \emph{Further optimization.} Two tools could go
+further with the same 400 calls.
+(1)~\emph{TensorRT or \texttt{torch.compile}} would fuse operations across the
+whole network, not only around GroupNorm, and pick the fastest convolution
+kernel for each layer shape.
+(2)~\emph{Graphing the whole sampler}, all 20 steps including the ODE update,
+would remove the remaining Python work between U-Net calls.
+Option (1) was tested directly. \texttt{torch.compile} with CUDA Graphs (\texttt{reduce-overhead}) reaches 0.87\,s (2.02$\times$) on one held-out case. This is faster than the 0.99\,s of this work, because it fuses operations across the whole network.
+However, it changes the forecast's mean field by $1.1\times10^{-3}$\,m/s and its
+RMSE against CFD by $7.3\times10^{-4}$\,m/s. Both are above the $6\times10^{-4}$\,m/s tolerance. The custom kernel changes them by only $1.0\times10^{-4}$ and $1.9\times10^{-6}$\,m/s. Its first forecast also takes 10--106\,s to compile, against 1\,s to capture the CUDA Graph.
+Combining the custom kernel with compiler-level fusion is future work.
+Lower-precision tensor cores (FP8 on Ada, INT8 on the Jetson) would further reduce convolution time, subject to the same acceptance test.
+Larger gains need fewer passes, such as fewer ODE steps or members (validated against CFD) or a distilled
+sampler. The Jetson is compute-bound, so INT8 TensorRT and fewer steps
+matter far more than any single kernel.
+
+\section{Conclusion}
+At batch size 1, PyTorch's GroupNorm used 8 of 100 SMs and was the largest cost
+in the wind-forecast U-Net. Splitting every group across one full wave of 600
+blocks and combining (count, mean, $M_2$) partials with a three-level
+reduction tree made the statistics 14$\times$ and GroupNorm 6.8$\times$ faster.
+Two lessons stand out. First, at batch 1 the parallelism has to come from
+inside each reduction, and the merge operator must be associative and
+numerically safe. Second, a faster kernel only helps once the host can keep up. The gain reached the forecast only after a CUDA Graph removed the launch overhead. The forecast became 1.51$\times$ faster (1.79$\times$ with fusion) with unchanged accuracy. On a small edge GPU the convolutions dominate. The next steps are faster convolutions, fewer sampling steps, and a measurement on a real Jetson Orin NX.
+
+\textbf{Design document.} A full design document (problem, design, alternatives
+considered, code layout and API, verification and performance) is included in
+the code archive at \texttt{EE5351\_final\_project/docs/design.md} and in the
+GitHub repository at \texttt{docs/design.md}.
+
+\begin{thebibliography}{00}
+\bibitem{lipman2023} Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, and
+M. Le, ``Flow matching for generative modeling,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{unet} O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional
+networks for biomedical image segmentation,'' in \emph{Proc. MICCAI}, 2015.
+\bibitem{groupnorm} Y. Wu and K. He, ``Group normalization,'' in
+\emph{Proc. ECCV}, 2018.
+\bibitem{welford} B. P. Welford, ``Note on a method for calculating corrected
+sums of squares and products,'' \emph{Technometrics}, vol.~4, no.~3,
+pp.~419--420, 1962.
+\bibitem{chan} T. F. Chan, G. H. Golub, and R. J. LeVeque, ``Updating formulae
+and a pairwise algorithm for computing sample variances,'' Stanford Univ.,
+Tech. Rep. STAN-CS-79-773, 1979.
+\bibitem{kirk} D. B. Kirk and W. W. Hwu, \emph{Programming Massively Parallel
+Processors: A Hands-on Approach}. Morgan Kaufmann.
+\end{thebibliography}
+
+\end{document}

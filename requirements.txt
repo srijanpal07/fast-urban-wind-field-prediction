@@ -1,0 +1,6 @@
+# Tested with: Python 3.11, CUDA 12.8 (nvcc 12.8.93), GCC 11.4, RTX 5000 Ada (sm_89).
+# Build the extension against the same PyTorch you run with:
+#   python setup.py build_ext --inplace
+torch==2.11.0        # +cu128 build; any CUDA-enabled 2.x should work
+numpy>=1.24
+matplotlib>=3.7      # bench/plot.py only

@@ -1,0 +1,71 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyperFirstAtBeginDocument{\AtBeginDocument}
+\HyperFirstAtBeginDocument{\ifx\hyper@anchor\@undefined
+\global\let\oldcontentsline\contentsline
+\gdef\contentsline#1#2#3#4{\oldcontentsline{#1}{#2}{#3}}
+\global\let\oldnewlabel\newlabel
+\gdef\newlabel#1#2{\newlabelxx{#1}#2}
+\gdef\newlabelxx#1#2#3#4#5#6{\oldnewlabel{#1}{{#2}{#3}}}
+\AtEndDocument{\ifx\hyper@anchor\@undefined
+\let\contentsline\oldcontentsline
+\let\newlabel\oldnewlabel
+\fi}
+\fi}
+\global\let\hyper@last\relax 
+\gdef\HyperFirstAtBeginDocument#1{#1}
+\providecommand*\HyPL@Entry[1]{}
+\citation{lipman2023}
+\citation{unet}
+\citation{groupnorm}
+\HyPL@Entry{0<</S/D>>}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-A}}Application}{1}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-B}}Model and Workload}{1}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-C}}Objective and Experimental Platform}{1}{subsection.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-D}}Profiling and Bottleneck Identification}{1}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-E}}GroupNorm at Batch Size One in PyTorch}{1}{subsection.1.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {I-F}}Evolution of the Project Scope}{1}{subsection.1.6}\protected@file@percent }
+\citation{kirk}
+\citation{welford}
+\citation{chan}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Application. (1) Planned route through the city; (2) wind sampled along the flown path (green) over the CFD ground truth; (3) the model's predicted wind field after sampling. Colour is wind speed, 0--3\,m/s.}}{2}{figure.1}\protected@file@percent }
+\newlabel{fig:app}{{1}{2}{Application. (1) Planned route through the city; (2) wind sampled along the flown path (green) over the CFD ground truth; (3) the model's predicted wind field after sampling. Colour is wind speed, 0--3\,m/s}{figure.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces GPU time per U-Net forward pass with stock PyTorch, by kernel category (PyTorch profiler, batch 1, fp16 autocast, $300\times 300$).}}{2}{figure.2}\protected@file@percent }
+\newlabel{fig:prof}{{2}{2}{GPU time per U-Net forward pass with stock PyTorch, by kernel category (PyTorch profiler, batch 1, fp16 autocast, $300\times 300$)}{figure.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {II}Design Overview}{2}{section.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Design: each group is split into chunks; kernel 1 reduces each chunk to a partial (count, mean, $M_2$); kernel 2 merges a group's partials and normalizes.}}{2}{figure.3}\protected@file@percent }
+\newlabel{fig:design}{{3}{2}{Design: each group is split into chunks; kernel 1 reduces each chunk to a partial (count, mean, $M_2$); kernel 2 merges a group's partials and normalizes}{figure.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {III}Implementation}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Verification}{3}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {V}Performance}{3}{section.5}\protected@file@percent }
+\newlabel{sec:perf}{{V}{3}{Performance}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}CPU versus GPU Across Data Sizes}{3}{subsection.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Kernel 1: a three-level reduction tree (threads in registers, warps by shuffle, block via shared memory) using the merge operator on the right.}}{4}{figure.4}\protected@file@percent }
+\newlabel{fig:tree}{{4}{4}{Kernel 1: a three-level reduction tree (threads in registers, warps by shuffle, block via shared memory) using the merge operator on the right}{figure.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Time per GroupNorm call vs.\ elements per tensor (log--log), data in place. Grey band: sizes inside the wind model.}}{4}{figure.5}\protected@file@percent }
+\newlabel{fig:cpugpu}{{5}{4}{Time per GroupNorm call vs.\ elements per tensor (log--log), data in place. Grey band: sizes inside the wind model}{figure.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}GroupNorm Performance Inside the Model}{4}{subsection.5.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Time per call for each GroupNorm shape in the model ($C\times H\times W$, $\times $ number of calls per forward), fp16 input under autocast.}}{4}{figure.6}\protected@file@percent }
+\newlabel{fig:shapes}{{6}{4}{Time per call for each GroupNorm shape in the model ($C\times H\times W$, $\times $ number of calls per forward), fp16 input under autocast}{figure.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Host Launch Overhead and CUDA Graphs}{4}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}End-to-End Forecast Time}{4}{subsection.5.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces One U-Net call: time the CPU spends issuing launches (yellow) vs.\ time the GPU is busy (red). With our kernel alone the GPU idles between kernels.}}{5}{figure.7}\protected@file@percent }
+\newlabel{fig:timeline}{{7}{5}{One U-Net call: time the CPU spends issuing launches (yellow) vs.\ time the GPU is busy (red). With our kernel alone the GPU idles between kernels}{figure.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Full forecast on the RTX 5000 Ada (guidance off)}}{5}{table.1}\protected@file@percent }
+\newlabel{tab:e2e}{{I}{5}{Full forecast on the RTX 5000 Ada (guidance off)}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Kernel Fusion and FP16 Weights}{5}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:fusion}{{\mbox  {V-E}}{5}{Kernel Fusion and FP16 Weights}{subsection.5.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Emulated Edge Deployment: Jetson Orin NX 16\,GB}{5}{subsection.5.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Full forecast on the emulated Jetson Orin NX GPU for the four configurations, at two memory bandwidths around the Orin NX's 102\,GB/s.}}{5}{figure.8}\protected@file@percent }
+\newlabel{fig:edge}{{8}{5}{Full forecast on the emulated Jetson Orin NX GPU for the four configurations, at two memory bandwidths around the Orin NX's 102\,GB/s}{figure.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-G}}Discussion}{5}{subsection.5.7}\protected@file@percent }
+\bibcite{lipman2023}{1}
+\bibcite{unet}{2}
+\bibcite{groupnorm}{3}
+\bibcite{welford}{4}
+\bibcite{chan}{5}
+\bibcite{kirk}{6}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusion}{6}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{References}{6}{section*.1}\protected@file@percent }
+\gdef \@abspage@last{6}

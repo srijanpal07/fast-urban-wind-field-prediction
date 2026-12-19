@@ -1,0 +1,17 @@
+{
+ "cpu": "ATen/Parallel:",
+ "inputs": "real (demo_city_450 held-out angles)",
+ "checkpoint": "outputs/phase5/realscale/fm_rs_F6geo.pth",
+ "threads_tested": [
+  8,
+  16,
+  24
+ ],
+ "unet_forward_ms": {
+  "8": 100.71528796106577,
+  "16": 135.00807201489806,
+  "24": 137.04157096799463
+ },
+ "best_threads": 8,
+ "forecast_rho0_s": 44.519034850993194
+}

@@ -1,0 +1,62 @@
+{
+ "pytorch": {
+  "GroupNorm": {
+   "ms": 1.4801006000000028,
+   "kernels": 78.0
+  },
+  "Convolution": {
+   "ms": 0.7551815999999995,
+   "kernels": 107.0
+  },
+  "Attention / matmul": {
+   "ms": 0.9030198000000034,
+   "kernels": 35.0
+  },
+  "Casts and layout copies": {
+   "ms": 0.8670622000000037,
+   "kernels": 248.0
+  },
+  "GELU": {
+   "ms": 0.1001740000000018,
+   "kernels": 21.0
+  },
+  "Other elementwise": {
+   "ms": 0.11182800000000157,
+   "kernels": 37.0
+  },
+  "Other": {
+   "ms": 0.09298739999999979,
+   "kernels": 24.0
+  }
+ },
+ "all": {
+  "GroupNorm": {
+   "ms": 0.2537362000000068,
+   "kernels": 52.0
+  },
+  "Convolution": {
+   "ms": 0.7687903999999975,
+   "kernels": 107.0
+  },
+  "Attention / matmul": {
+   "ms": 0.8860055999999991,
+   "kernels": 35.0
+  },
+  "Casts and layout copies": {
+   "ms": 0.4229743999999989,
+   "kernels": 87.0
+  },
+  "GELU": {
+   "ms": 0.004204600000000118,
+   "kernels": 2.0
+  },
+  "Other elementwise": {
+   "ms": 0.05305700000000001,
+   "kernels": 28.0
+  },
+  "Other": {
+   "ms": 0.09448460000000074,
+   "kernels": 24.0
+  }
+ }
+}

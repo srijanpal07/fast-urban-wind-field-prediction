@@ -1,0 +1,109 @@
+{
+ "info": {
+  "gpu": "NVIDIA RTX 5000 Ada Generation",
+  "sm_count": 100,
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "cpu_threads": 24
+ },
+ "case": "a30_seed0",
+ "reps": 5,
+ "results": {
+  "pytorch": {
+   "first_forecast_s": 7.816576332086697,
+   "runs_s": [
+    1.735756556969136,
+    1.7401093570515513,
+    1.7474925320129842,
+    1.7477838839404285,
+    1.7480392260476947
+   ],
+   "median_s": 1.7474925320129842,
+   "speedup_vs_pytorch": 1.0,
+   "mean_field_rmse_vs_pytorch": 0.0,
+   "rmse_fluid": 0.6457328796386719,
+   "d_rmse_fluid": 0.0,
+   "within_tolerance": true
+  },
+  "compile:default": {
+   "first_forecast_s": 26.25722595793195,
+   "runs_s": [
+    0.9302557110786438,
+    0.9329350311309099,
+    0.9364538760855794,
+    0.9371431020554155,
+    0.9374248911626637
+   ],
+   "median_s": 0.9364538760855794,
+   "speedup_vs_pytorch": 1.866074322119936,
+   "mean_field_rmse_vs_pytorch": 0.0011415588669478893,
+   "rmse_fluid": 0.6450064778327942,
+   "d_rmse_fluid": -0.0007264018058776855,
+   "within_tolerance": false
+  },
+  "compile:reduce-overhead": {
+   "first_forecast_s": 9.565962533000857,
+   "runs_s": [
+    0.8612069438677281,
+    0.8650663287844509,
+    0.8660280988551676,
+    0.8657472608610988,
+    0.8693665668834001
+   ],
+   "median_s": 0.8657472608610988,
+   "speedup_vs_pytorch": 2.0184788459796854,
+   "mean_field_rmse_vs_pytorch": 0.0011415588669478893,
+   "rmse_fluid": 0.6450064778327942,
+   "d_rmse_fluid": -0.0007264018058776855,
+   "within_tolerance": false
+  },
+  "compile:max-autotune": {
+   "first_forecast_s": 105.85344822891057,
+   "runs_s": [
+    0.937045349041,
+    0.9415899659506977,
+    0.9418658998329192,
+    0.9432269860990345,
+    0.9449609448201954
+   ],
+   "median_s": 0.9418658998329192,
+   "speedup_vs_pytorch": 1.8553517356589486,
+   "mean_field_rmse_vs_pytorch": 0.0013099457137286663,
+   "rmse_fluid": 0.6448906064033508,
+   "d_rmse_fluid": -0.0008422732353210449,
+   "within_tolerance": false
+  },
+  "fastgn+graph": {
+   "first_forecast_s": 1.1890892889350653,
+   "runs_s": [
+    1.1796821518801153,
+    1.1814066208899021,
+    1.1815719180740416,
+    1.1887302629183978,
+    1.1880914231296629
+   ],
+   "median_s": 1.1815719180740416,
+   "speedup_vs_pytorch": 1.478955707462472,
+   "mean_field_rmse_vs_pytorch": 0.00010371851385571063,
+   "rmse_fluid": 0.6457347869873047,
+   "d_rmse_fluid": 1.9073486328125e-06,
+   "within_tolerance": true
+  },
+  "fastgn+fused+fp16w+graph": {
+   "first_forecast_s": 0.9851693981327116,
+   "runs_s": [
+    0.9896611729636788,
+    0.9939389529172331,
+    0.9949506698176265,
+    0.9973307440523058,
+    0.9974156410899013
+   ],
+   "median_s": 0.9949506698176265,
+   "speedup_vs_pytorch": 1.7563609785129326,
+   "mean_field_rmse_vs_pytorch": 0.00010371851385571063,
+   "rmse_fluid": 0.6457347869873047,
+   "d_rmse_fluid": 1.9073486328125e-06,
+   "within_tolerance": true
+  }
+ }
+}
